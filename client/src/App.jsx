@@ -94,6 +94,7 @@ const App = () => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [error, setError] = useState('')
   const debounceRef = useRef(null)
+  const [routeCoords, setRouteCoords] = useState([])
 
   // Nominatim search with debounce
   const handleSearchInput = (val) => {
@@ -129,12 +130,28 @@ const App = () => {
     setSearchQuery(place.display_name.split(',').slice(0, 2).join(', '))
     setSuggestions([])
     setMobileDrawerOpen(false)
+
   }
 
   const clearDestination = () => {
     setDestination(null)
     setSearchQuery('')
     setSuggestions([])
+  }
+
+  // creat rout to destination
+  async function fetchRoute() {
+    const url = `https://router.project-osrm.org/route/v1/driving/${userLocation.lng},${userLocation.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`
+
+    const res = await fetch(url)
+    const data = await res.json()
+
+    const coords = data.routes[0].geometry.coordinates.map(
+      ([lng, lat]) => [lat, lng]  // ⚠️ swap zaroori hai
+    )
+
+    setRouteCoords(coords)
+    setMobileDrawerOpen(false)
   }
 
   // ── Search Panel (shared between desktop sidebar + mobile drawer) ──────────
@@ -182,7 +199,7 @@ const App = () => {
 
           {/* Suggestions */}
           {suggestions.length > 0 && (
-            <div className="absolute top-full left-0 right-0 z-[9999] bg-white border border-slate-200 rounded-[10px] shadow-[0_8px_24px_rgba(0,0,0,0.1)] overflow-y-auto mt-1 max-h-60 flex flex-col">
+            <div className="absolute top-full h-[15rem] left-0 right-0 z-[9999] bg-white border border-slate-200 rounded-[10px] shadow-[0_8px_24px_rgba(0,0,0,0.1)] overflow-y-auto mt-1 max-h-60 flex flex-col">
               {suggestions.map((place, i) => (
                 <div
                   key={i}
@@ -223,14 +240,14 @@ const App = () => {
 
       {/* Find Route Button */}
       <button
+        onClick={fetchRoute}
         disabled={!userLocation || !destination}
-        className={`w-full p-[13px] border-none rounded-[10px] text-[14px] font-semibold transition-all tracking-[0.3px] ${
-          userLocation && destination 
-            ? 'bg-slate-900 text-white cursor-pointer' 
-            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-        }`}
+        className={`w-full p-[13px] border-none rounded-[10px] text-[14px] font-semibold transition-all tracking-[0.3px] ${userLocation && destination
+          ? 'bg-slate-900 text-white cursor-pointer'
+          : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+          }`}
       >
-        {!userLocation ? '📡 Location mil rahi hai...' : !destination ? 'Destination select karo' : '🔍 Find Safe Route'}
+        {!userLocation ? '📡 Location mil rahi hai...' : !destination ? 'Destination select karo' : '🔍 Your Safe Route'}
       </button>
 
       {/* Legend */}
@@ -278,7 +295,7 @@ const App = () => {
 
         {/* Map Container */}
         <MapContainer
-          center={[28.6139, 77.2090]}
+          center={[28.6129, 77.2090]}
           zoom={13}
           scrollWheelZoom={true}
           style={{ height: '100%', width: '100%' }}
@@ -290,17 +307,20 @@ const App = () => {
           />
           <LiveLocationMarker onLocationFound={setUserLocation} />
           <RouteLayer destination={destination} />
+          {routeCoords.length > 0 && (
+            <Polyline positions={routeCoords} color="#5fb9edff" weight={5} />
+          )}
         </MapContainer>
       </div>
 
       {/* ── MOBILE DRAWER (slides from bottom) ── */}
       {mobileDrawerOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-[1000] bg-black/40 flex flex-col justify-end md:hidden"
           onClick={() => setMobileDrawerOpen(false)}
         >
           <div
-            className="bg-white rounded-t-[20px] max-h-[85vh] overflow-y-auto w-full animate-slideUp"
+            className="bg-white rounded-t-[20px] max-h-[85vh] overflow-y-auto w-full h-[70%] animate-slideUp"
             onClick={e => e.stopPropagation()}
           >
             {/* Drawer Handle */}
