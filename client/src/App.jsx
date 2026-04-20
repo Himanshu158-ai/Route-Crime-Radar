@@ -95,6 +95,9 @@ const App = () => {
   const [error, setError] = useState('')
   const debounceRef = useRef(null)
   const [routeCoords, setRouteCoords] = useState([])
+  const [distance, setDistance] = useState('')
+  const [time, setTime] = useState('')
+  const [checkpoints, setCheckpoints] = useState([])
 
   // Nominatim search with debounce
   const handleSearchInput = (val) => {
@@ -147,11 +150,62 @@ const App = () => {
     const data = await res.json()
 
     const coords = data.routes[0].geometry.coordinates.map(
-      ([lng, lat]) => [lat, lng]  // ⚠️ swap zaroori hai
+      ([lng, lat]) => [lat, lng]
     )
+
+    const km = (data.routes[0].distance / 1000).toFixed(1)
+    const secs = data.routes[0].duration
+    const hrs = Math.floor(secs / 3600)
+    const mins = Math.floor((secs % 3600) / 60)
+    const time = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`
+
+    const checkpoints = await getCheckpoints(coords, km)
+    setCheckpoints(checkpoints);
+    // console.log("Checkpoints:", checkpoints)
+
+
+    setDistance(km + ' km')
+    setTime(time)
 
     setRouteCoords(coords)
     setMobileDrawerOpen(false)
+  }
+
+  // get area name
+  async function getAreaName(lat, lng) {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
+    )
+    const data = await res.json()
+    console.log(data.address)  // dekh kya aata hai
+
+    // Priority order me nikalo
+    const area = data.address.village
+      || data.address.suburb
+      || data.address.city_district
+      || data.address.town
+      || data.address.city
+      || data.address.district
+      || data.address.state_district
+
+    return area
+  }
+
+  // get checkpoints
+  async function getCheckpoints(allCoords, distanceKm) {
+    const count = Math.min(Math.round(distanceKm / 10), 4);
+
+    const checkpoints = []
+
+    for (let i = 1; i <= count; i++) {
+      const index = Math.floor((i / (count + 1)) * allCoords.length)
+      const [lat, lng] = allCoords[index]
+      // checkpoints.push({ lat, lng })
+      const area = await getAreaName(lat, lng)
+      checkpoints.push({ lat, lng, area })
+    }
+
+    return checkpoints
   }
 
   // ── Search Panel (shared between desktop sidebar + mobile drawer) ──────────
@@ -232,8 +286,9 @@ const App = () => {
         <div className="bg-blue-50 border border-blue-200 rounded-[10px] p-3">
           <div className="text-[11px] text-blue-600 font-semibold mb-1">DESTINATION SET</div>
           <div className="text-[13px] text-blue-800 font-medium">{destination.name}</div>
-          <div className="text-[11px] text-blue-400 mt-[2px]">
-            {destination.lat.toFixed(4)}, {destination.lng.toFixed(4)}
+          <div className="text-[11px] text-black font-semibold mt-[2px]">
+            {/* {destination.lat.toFixed(4)}, {destination.lng.toFixed(4)} */}
+            {time && distance && `time: ${time}, distance: ${distance}`}
           </div>
         </div>
       )}
@@ -308,7 +363,7 @@ const App = () => {
           <LiveLocationMarker onLocationFound={setUserLocation} />
           <RouteLayer destination={destination} />
           {routeCoords.length > 0 && (
-            <Polyline positions={routeCoords} color="#5fb9edff" weight={5} />
+            <Polyline positions={routeCoords} color="#2d59e9ff" weight={5} />
           )}
         </MapContainer>
       </div>
