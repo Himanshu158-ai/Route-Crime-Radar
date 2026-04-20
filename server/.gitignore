@@ -1,0 +1,9 @@
+node_modules
+.env
+dist
+*.tsbuildinfo
+.env.local
+.env.example
+.env.production
+.env.development
+.env.test

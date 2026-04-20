@@ -5,6 +5,7 @@ import { MapContainer } from 'react-leaflet/MapContainer'
 import { TileLayer } from 'react-leaflet/TileLayer'
 import { useMap } from 'react-leaflet/hooks'
 import L from 'leaflet'
+import axios from 'axios'
 
 // Fix leaflet default marker icon
 delete L.Icon.Default.prototype._getIconUrl
@@ -98,6 +99,7 @@ const App = () => {
   const [distance, setDistance] = useState('')
   const [time, setTime] = useState('')
   const [checkpoints, setCheckpoints] = useState([])
+  const [route, setRoute] = useState(false)
 
   // Nominatim search with debounce
   const handleSearchInput = (val) => {
@@ -140,10 +142,12 @@ const App = () => {
     setDestination(null)
     setSearchQuery('')
     setSuggestions([])
+    setRoute(false)
   }
 
   // creat rout to destination
   async function fetchRoute() {
+    setRoute(true)
     const url = `https://router.project-osrm.org/route/v1/driving/${userLocation.lng},${userLocation.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`
 
     const res = await fetch(url)
@@ -169,6 +173,15 @@ const App = () => {
 
     setRouteCoords(coords)
     setMobileDrawerOpen(false)
+
+    // send to backend
+    try {
+      await axios.post('http://localhost:3000/api/crime', {
+        checkpoints: checkpoints,
+      })
+    } catch (error) {
+      console.log(error)
+    }
   }
 
   // get area name
@@ -297,7 +310,7 @@ const App = () => {
       <button
         onClick={fetchRoute}
         disabled={!userLocation || !destination}
-        className={`w-full p-[13px] border-none rounded-[10px] text-[14px] font-semibold transition-all tracking-[0.3px] ${userLocation && destination
+        className={`w-full p-[13px] border-none rounded-[10px] text-[14px] font-semibold transition-all tracking-[0.3px] ${route ? 'hidden' : ''} ${userLocation && destination
           ? 'bg-slate-900 text-white cursor-pointer'
           : 'bg-slate-200 text-slate-400 cursor-not-allowed'
           }`}
