@@ -143,6 +143,10 @@ const App = () => {
     setSearchQuery('')
     setSuggestions([])
     setRoute(false)
+    setRouteCoords([])
+    setDistance('')
+    setTime('')
+    setCheckpoints([])  
   }
 
   // get area name
@@ -167,6 +171,7 @@ const App = () => {
         || "Unknown Area"
 
       const state = address.state || "Unknown State"
+      console.log(address);
 
       return { localarea, state }
     } catch (error) {
