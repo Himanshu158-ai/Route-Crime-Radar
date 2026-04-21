@@ -145,6 +145,54 @@ const App = () => {
     setRoute(false)
   }
 
+  // get area name
+  async function getAreaName(lat, lng) {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
+      )
+      const data = await res.json()
+
+      const address = data?.address || {}
+
+      // Priority order me nikalo
+      const localarea = address.village
+        || address.suburb
+        || address.neighbourhood
+        || address.city_district
+        || address.town
+        || address.city
+        || address.county
+        || address.state_district
+        || "Unknown Area"
+
+      const state = address.state || "Unknown State"
+
+      return { localarea, state }
+    } catch (error) {
+      console.error("Error fetching area:", error)
+      return { localarea: "Unknown Area", state: "Unknown State" }
+    }
+  }
+
+  // get checkpoints
+  async function getCheckpoints(allCoords, distanceKm) {
+    const count = Math.min(Math.round(distanceKm / 10), 4);
+
+    const checkpoints = []
+
+    for (let i = 1; i <= count; i++) {
+      const index = Math.floor((i / (count + 1)) * allCoords.length)
+      const [lat, lng] = allCoords[index]
+      // checkpoints.push({ lat, lng })
+      const area = await getAreaName(lat, lng)
+      // console.log(area.localarea,area.state);
+      checkpoints.push({ lat, lng, localarea: area.localarea, state: area.state })
+    }
+
+    return checkpoints
+  }
+
   // creat rout to destination
   async function fetchRoute() {
     setRoute(true)
@@ -163,62 +211,29 @@ const App = () => {
     const mins = Math.floor((secs % 3600) / 60)
     const time = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`
 
-    const checkpoints = await getCheckpoints(coords, km)
-    setCheckpoints(checkpoints);
-    // console.log("Checkpoints:", checkpoints)
-
-
     setDistance(km + ' km')
     setTime(time)
 
     setRouteCoords(coords)
     setMobileDrawerOpen(false)
 
-    // send to backend
+    const points = await getCheckpoints(coords, km)
+    setCheckpoints(points);
+    // console.log(points);
+
+    const uniqueData = points.filter(
+      (point, index, self) =>
+        index === self.findIndex((p) => p.localarea === point.localarea)
+    );
+    // console.log(uniqueData);
+
     try {
       await axios.post('http://localhost:3000/api/crime', {
-        checkpoints: checkpoints,
+        checkpoints: uniqueData,
       })
     } catch (error) {
       console.log(error)
     }
-  }
-
-  // get area name
-  async function getAreaName(lat, lng) {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
-    )
-    const data = await res.json()
-    console.log(data.address)  // dekh kya aata hai
-
-    // Priority order me nikalo
-    const area = data.address.village
-      || data.address.suburb
-      || data.address.city_district
-      || data.address.town
-      || data.address.city
-      || data.address.district
-      || data.address.state_district
-
-    return area
-  }
-
-  // get checkpoints
-  async function getCheckpoints(allCoords, distanceKm) {
-    const count = Math.min(Math.round(distanceKm / 10), 4);
-
-    const checkpoints = []
-
-    for (let i = 1; i <= count; i++) {
-      const index = Math.floor((i / (count + 1)) * allCoords.length)
-      const [lat, lng] = allCoords[index]
-      // checkpoints.push({ lat, lng })
-      const area = await getAreaName(lat, lng)
-      checkpoints.push({ lat, lng, area })
-    }
-
-    return checkpoints
   }
 
   // ── Search Panel (shared between desktop sidebar + mobile drawer) ──────────

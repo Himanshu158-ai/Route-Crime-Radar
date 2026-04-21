@@ -19,7 +19,7 @@ app.use(express.json())
 
 app.post('/api/crime', (req: Request, res: Response) => {
   const { checkpoints } = req.body
-  console.log(checkpoints)
+  console.log("Checkpoints:", checkpoints)
   res.json({ message: 'Crime reported successfully' })
 })
 
